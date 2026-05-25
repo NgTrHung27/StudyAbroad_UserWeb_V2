@@ -19,14 +19,6 @@ const SocialContent = ({ student }: { student: StudentLib }) => {
   const [activeTab, setActiveTab] = useState(`${t("post")}`); // Giá trị mặc định là "Bài viết"
   const [selectedFriend, setSelectedFriend] = useState<Friend | null>(null);
 
-  if (!student) {
-    return (
-      <div className="flex h-screen items-center justify-center text-xl font-semibold">
-        Hồ sơ học sinh chưa được khởi tạo. Vui lòng liên hệ Quản trị viên.
-      </div>
-    );
-  }
-
   useEffect(() => {
     async function fetchListFriend() {
       if (student?.school?.name) {
@@ -40,6 +32,14 @@ const SocialContent = ({ student }: { student: StudentLib }) => {
     }
     fetchListFriend();
   }, [student?.school?.name]);
+
+  if (!student) {
+    return (
+      <div className="flex h-screen items-center justify-center text-xl font-semibold">
+        Hồ sơ học sinh chưa được khởi tạo. Vui lòng liên hệ Quản trị viên.
+      </div>
+    );
+  }
 
   const cssText =
     "hover:cursor-pointer font-bold text-black/85 border-b-2 border-black dark:text-white";
