@@ -54,5 +54,4 @@ const nextConfig = {
 
 const withNextIntl = require("next-intl/plugin")();
 
-module.exports = withNextIntl(nextConfig);
-module.exports = withBundleAnalyzer(nextConfig);
+module.exports = withBundleAnalyzer(withNextIntl(nextConfig));
