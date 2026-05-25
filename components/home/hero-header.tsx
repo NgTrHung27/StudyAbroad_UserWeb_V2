@@ -16,7 +16,7 @@ import {
 } from "../ui/carousel";
 
 interface HeroHeaderProps {
-  schools?: SchoolData | null;
+  schools?: SchoolLib | null;
 }
 
 export const HeroHeader = ({ schools }: HeroHeaderProps) => {

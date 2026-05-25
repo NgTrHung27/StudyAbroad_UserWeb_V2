@@ -32,7 +32,7 @@ export const AccountMenu = ({
   };
 
   const handclick = () => {
-    router.push(`student/profile/${account.student.studentCode}`);
+    router.push(`student/profile/${account.studentCode}`);
   };
 
   const mobileMenuContent = (

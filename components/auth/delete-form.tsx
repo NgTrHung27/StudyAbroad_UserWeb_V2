@@ -56,7 +56,7 @@ export const DeleteForm = () => {
     // Call deleteAccount action
     const res = await deleteAccount(values);
 
-    if (res.messsage) {
+    if ((res as any).messsage) {
       setIsExist(true);
       setLoading(false);
     }

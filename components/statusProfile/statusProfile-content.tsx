@@ -40,20 +40,28 @@ const StatusProfileContent = ({ student }: { student: StudentLib }) => {
     }
   };
 
+  if (!student) {
+    return (
+      <div className="flex h-screen items-center justify-center text-xl font-semibold text-black dark:text-primary">
+        Hồ sơ học sinh chưa được khởi tạo. Vui lòng liên hệ Quản trị viên.
+      </div>
+    );
+  }
+
   return (
     <div className="mx-auto mt-2 max-h-screen max-w-4xl overflow-hidden rounded-lg shadow-lg shadow-black dark:shadow-white">
       <div className="p-6 text-black">
         <div className="mb-6 text-center text-3xl font-bold dark:text-primary">
           Trạng Thái:
           <span className="text-green-800">
-            {translateValue(student.status)}
+            {translateValue(student?.status || "Không có thông tin")}
           </span>
         </div>
 
         {/* Avatar and Background */}
         <div className="relative mb-6 h-64">
           <Image
-            src={student.cover || "undefined"}
+            src={student?.cover || "undefined"}
             alt="Background"
             layout="fill"
             objectFit="cover"
@@ -61,7 +69,7 @@ const StatusProfileContent = ({ student }: { student: StudentLib }) => {
           />
           <div className="absolute bottom-0 left-1/2 -translate-x-1/2 translate-y-1/2 transform">
             <Image
-              src={student.account.image || ""}
+              src={student?.account?.image || ""}
               alt="Avatar"
               width={150}
               height={150}
@@ -76,56 +84,56 @@ const StatusProfileContent = ({ student }: { student: StudentLib }) => {
           <InfoSection title="Thông Tin Cá Nhân">
             <InfoItem
               label="Mã Học sinh"
-              value={student.studentCode || "Không có thông tin"}
+              value={student?.studentCode || "Không có thông tin"}
             />
             <InfoItem
               label="Họ và tên"
-              value={student.account.name || "Không có thông tin"}
+              value={student?.account?.name || "Không có thông tin"}
             />
             <InfoItem
               label="Giới tính"
               value={
-                translateValue(student.account.gender) || "Không có thông tin"
+                student?.account?.gender ? translateValue(student.account.gender) : "Không có thông tin"
               }
             />
             <InfoItem
               label="Ngày sinh"
-              value={formatDate(student.account.dob)}
+              value={student?.account?.dob ? formatDate(student.account.dob) : "Không có thông tin"}
             />
             <InfoItem
               label="CCCD"
-              value={student.account.idCardNumber || "Không có thông tin"}
+              value={student?.account?.idCardNumber || "Không có thông tin"}
             />
             <InfoItem
               label="Email"
-              value={student.account.email || "không có thông tin"}
+              value={student?.account?.email || "không có thông tin"}
             />
             <InfoItem
               label="Địa chỉ"
-              value={student.account.address || "Không có thông tin"}
+              value={student?.account?.address || "Không có thông tin"}
             />
           </InfoSection>
 
           {/* Educational Information */}
           <InfoSection title="Thông Tin Đào Tạo">
-            <InfoItem label="Trường học" value={student.school.name} />
+            <InfoItem label="Trường học" value={student?.school?.name || "Không có thông tin"} />
             <InfoItem
               label="Ngành đào tạo"
-              value={student.school.programs[0].name || "Không có thông tin"}
+              value={student?.school?.programs?.[0]?.name || "Không có thông tin"}
             />
             <InfoItem label="Cơ sở" value="Không có thông tin" />
             <InfoItem label="Địa chỉ cơ sở chính" value="Không có thông tin" />
             <InfoItem
               label="Điểm trung bình tích lũy"
-              value={student.gradeScore.toString() || "Không có thông tin"}
+              value={student?.gradeScore ? student.gradeScore.toString() : "Không có thông tin"}
             />
             <InfoItem
               label="Chứng chỉ ngoại ngữ"
-              value={student.certificateType || "Không có thông tin"}
+              value={student?.certificateType || "Không có thông tin"}
             />
             <InfoItem
               label="Trình độ học tập"
-              value={translateValue(student.degreeType) || "Không có thông tin"}
+              value={student?.degreeType ? translateValue(student.degreeType) : "Không có thông tin"}
             />
           </InfoSection>
         </div>

@@ -1,11 +1,13 @@
 "use server";
 
-import { db } from "@/lib/db";
-import { GetAccountIdLib, currentAccount } from "@/lib/account";
+import { auth } from "@/auth";
 import { PostSchema } from "@/schemas";
-import { PostStatus } from "@prisma/client";
 import { z } from "zod";
 
+/**
+ * Tạo bài viết mới thông qua API.
+ * Yêu cầu BE có route: POST /api/profile/{profileId}/posts
+ */
 export const CreateNewProfilePost = async (
   values: z.infer<typeof PostSchema>,
 ) => {
@@ -16,53 +18,51 @@ export const CreateNewProfilePost = async (
       return { error: "Invalid post values" };
     }
 
-    const user = await currentAccount();
+    const session = await auth();
 
-    if (!user) {
-      return { error: "User not found" };
+    if (!session?.user.accessToken) {
+      return { error: "Không tìm thấy token xác thực" };
     }
 
-    const existingUser = await GetAccountIdLib(user.email!);
+    // Lấy profileId từ accountId
+    const accountRes = await fetch(
+      `${process.env.API_URL}/api/accounts/${session.user.id}`,
+      {
+        method: "GET",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${session.user.accessToken}`,
+        },
+      },
+    );
 
-    if (!existingUser) {
-      return { error: "User not found" };
-    }
+    const accountJson = await accountRes.json();
 
-    if (!existingUser.profile) {
+    if (accountJson.statusCode >= 400 || !accountJson.data?.profileId) {
       return { error: "Profile not found" };
     }
 
-    const { images, ...value } = validatedFields.data;
+    const profileId = accountJson.data.profileId;
 
-    if (!value.status) {
-      value.status = PostStatus.PUBLIC;
+    const req = await fetch(
+      `${process.env.API_URL}/api/profile/${profileId}/posts`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${session.user.accessToken}`,
+        },
+        body: JSON.stringify(validatedFields.data),
+      },
+    );
+
+    const res = await req.json();
+
+    if (res.statusCode >= 400) {
+      return { error: res.message || "Tạo bài viết thất bại" };
     }
 
-    const post = await db.post.create({
-      data: {
-        profileId: existingUser.profile.id,
-        ...value,
-      },
-      select: {
-        id: true,
-        images: true,
-      },
-    });
-
-    if (!images) {
-      return { success: "Create new post successfully" };
-    } else {
-      for (const image of images) {
-        await db.postImage.create({
-          data: {
-            postId: post.id,
-            url: image,
-          },
-        });
-      }
-
-      return { success: "Create new post successfully" };
-    }
+    return { success: "Tạo bài viết thành công" };
   } catch (error) {
     return { error: "Error occurred while creating new post" };
   }

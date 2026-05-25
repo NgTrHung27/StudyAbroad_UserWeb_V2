@@ -20,7 +20,7 @@ const NewsPage = () => {
         const Url = `${process.env.NEXT_PUBLIC_API}/api/news`;
         const rqUrl = await fetch(Url);
         const res = await rqUrl.json();
-        setListNews(res);
+        setListNews(res.data || []);
       } catch (e) {
         toast.error("Lỗi lấy thông tin danh sách tin tức");
       } finally {

@@ -1,30 +1,28 @@
-import { PrismaAdapter } from "@auth/prisma-adapter";
 import NextAuth, { DefaultSession } from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 
-import { db } from "@/lib/db";
-import { StudentStatus } from "@prisma/client";
 import { LoginSchema } from "./schemas";
 
 declare module "@auth/core/jwt" {
   interface JWT {
+    accessToken: string;
     student: {
       studentCode: string;
-      status: StudentStatus;
+      status: string;
     };
-    isTwoFactorEnabled: boolean;
-    emailVerified: Date;
+    id: string;
+    isTwoFactorEnabled?: boolean;
   }
 }
 
 declare module "@auth/core/types" {
   interface User {
-    emailVerified: Date;
+    accessToken: string;
     student: {
       studentCode: string;
-      status: StudentStatus;
+      status: string;
     };
-    isTwoFactorEnabled: boolean;
+    isTwoFactorEnabled?: boolean;
   }
   interface Session {
     user: ExtendedUser;
@@ -33,12 +31,14 @@ declare module "@auth/core/types" {
 }
 
 export type ExtendedUser = DefaultSession["user"] & {
-  emailVerified: Date;
+  accessToken: string;
   student: {
     studentCode: string;
-    status: StudentStatus;
+    status: string;
   };
-  isTwoFactorEnabled: boolean;
+  // isTwoFactorEnabled: BE hiện chưa trả về field này từ /api/auth/me
+  // giữ lại optional để tương thích với AccountForm
+  isTwoFactorEnabled?: boolean;
 };
 
 export const {
@@ -47,16 +47,17 @@ export const {
   signIn,
   signOut,
 } = NextAuth({
+  secret: process.env.AUTH_SECRET,
   trustHost: true,
   pages: {
     signIn: "/auth/login",
     error: "/auth/error",
   },
-  adapter: PrismaAdapter(db),
+  // Không dùng PrismaAdapter — User được quản lý hoàn toàn bởi BE
   providers: [
     Credentials({
       credentials: {
-        username: { label: "Email", type: "text" },
+        email: { label: "Email", type: "text" },
         password: { label: "Mật khẩu", type: "password" },
       },
       async authorize(credentials) {
@@ -66,30 +67,57 @@ export const {
           return null;
         }
 
-        const req = await fetch(`${process.env.API_URL}/api/auth/login`, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
+        // Bước 1: Login để lấy token
+        const loginReq = await fetch(
+          `${process.env.API_URL}/api/auth/login`,
+          {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify(validatedFields.data),
           },
-          body: JSON.stringify(credentials),
-        });
+        );
 
-        const res = await req.json();
+        const loginRes = await loginReq.json();
 
-        if (res.error) {
+        // loginRes = { statusCode: 201, message: "...", data: { token, refreshToken } }
+        if (loginRes.statusCode >= 400 || !loginRes.data?.token) {
           return null;
         }
 
-        return {
-          email: res.email,
-          name: res.name,
-          student: {
-            studentCode: res.student.studentCode,
-            status: res.student.status,
+        const { token } = loginRes.data;
+
+        // Bước 2: Dùng token gọi /api/auth/me để lấy thông tin user
+        const meReq = await fetch(`${process.env.API_URL}/api/auth/me`, {
+          method: "GET",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
           },
-          isTwoFactorEnabled: res.isTwoFactorEnabled,
-          emailVerified: res.emailVerified,
-          id: res.id,
+        });
+
+        const meRes = await meReq.json();
+
+        // meRes = { statusCode: 200, message: "...", data: { id, email, name, student } }
+        if (meRes.statusCode >= 400 || !meRes.data) {
+          return null;
+        }
+
+        const user = meRes.data;
+        console.log("DEBUG: meRes.data from BE =", user);
+
+        // Bước 3: Trả về combined user với accessToken
+        return {
+          id: user.id || user.accountId,
+          email: user.email,
+          name: user.name,
+          image: user.image ?? null,
+          accessToken: token,
+          student: {
+            studentCode: user.student?.studentCode ?? "",
+            status: user.student?.status ?? "",
+          },
         };
       },
     }),
@@ -97,71 +125,36 @@ export const {
   callbacks: {
     // @ts-ignore
     async jwt({ token, user }) {
-      if (user && user.id && user.emailVerified) {
+      // Lần đầu login: user có data → lưu vào token
+      if (user) {
         return {
           ...token,
-          emailVerified: user.emailVerified,
+          id: user.id,
           name: user.name,
-          picture: user.image,
-          student: {
-            studentCode: user.student.studentCode,
-            status: user.student.status,
-          },
-          isTwoFactorEnabled: user.isTwoFactorEnabled,
           email: user.email,
-          sub: user.id,
-          iat: new Date(),
-          exp: new Date().getTime() + 30 * 24 * 60 * 60 * 1000, // 30 days
-        };
-      } else if (token.exp && Date.now() < token.exp) {
-        return token;
-      } else {
-        if (!token.sub || !token.emailVerified) {
-          throw new Error("Invalid token");
-        }
-
-        const req = await fetch(
-          `${process.env.API_URL}/api/accounts/${token.sub}`,
-          { method: "GET" },
-        );
-
-        const res = await req.json();
-
-        if (res.error) {
-          throw new Error(res.error);
-        }
-
-        return {
-          ...token,
-          emailVerified: res.emailVerified,
-          name: res.name,
-          picture: res.image,
-          student: {
-            studentCode: res.student.studentCode,
-            status: res.student.status,
-          },
-          isTwoFactorEnabled: res.isTwoFactorEnabled,
-          email: res.email,
-          sub: res.id,
-          iat: new Date(),
-          exp: new Date().getTime() + 30 * 24 * 60 * 60 * 1000, // 30 days
+          picture: user.image,
+          accessToken: user.accessToken,
+          student: user.student,
         };
       }
-    },
-    async session({ token, session }) {
-      session.user.emailVerified = token.emailVerified;
-      session.user.student = token.student;
-      session.user.isTwoFactorEnabled = token.isTwoFactorEnabled;
-      session.user.email = token.email as string;
-      session.user.id = token.sub as string;
-      session.user.name = token.name as string;
-      session.user.image = token.picture as string;
-      session.userId = token.sub as string;
 
-      return {
-        ...session,
+      // Các lần sau: trả token đã lưu (NextAuth tự quản lý expiry)
+      return token;
+    },
+
+    async session({ token, session }) {
+      session.user.id = token.id as string;
+      session.user.name = token.name as string;
+      session.user.email = token.email as string;
+      session.user.image = token.picture as string;
+      session.user.accessToken = token.accessToken as string;
+      session.user.student = token.student as {
+        studentCode: string;
+        status: string;
       };
+
+      return session;
     },
   },
-  session: { strategy: "jwt", maxAge: 60 * 60 * 24 * 7 },
+  session: { strategy: "jwt", maxAge: 60 * 60 * 24 * 7 }, // 7 ngày
 });

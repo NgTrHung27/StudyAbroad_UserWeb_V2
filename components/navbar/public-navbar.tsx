@@ -29,7 +29,7 @@ import ReactCountryFlag from "react-country-flag";
 
 interface PublicNavbarProps {
   account?: AccountIdLib;
-  schools?: SchoolData;
+  schools?: SchoolLib;
 }
 type NavItem = {
   key: string;

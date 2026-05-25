@@ -1,5 +1,6 @@
 "use server";
 
+import { auth } from "@/auth";
 import { DeleteFormValues, DeleteSchema } from "@/schemas";
 
 export const deleteAccount = async (values: DeleteFormValues) => {
@@ -10,6 +11,7 @@ export const deleteAccount = async (values: DeleteFormValues) => {
       return { error: "Invalid fields." };
     }
 
+    const session = await auth();
     const data = validatedFields.data;
 
     const req = await fetch(`${process.env.NEXT_PUBLIC_API}/api/auth/delete`, {
@@ -17,21 +19,20 @@ export const deleteAccount = async (values: DeleteFormValues) => {
       cache: "no-cache",
       headers: {
         "Content-Type": "application/json",
+        ...(session?.user.accessToken && {
+          Authorization: `Bearer ${session.user.accessToken}`,
+        }),
       },
       body: JSON.stringify(data),
     });
 
     const res = await req.json();
 
-    if (res.error) {
-      return { error: res.error };
+    if (res.statusCode >= 400) {
+      return { error: res.message || "Đã xảy ra lỗi khi xóa tài khoản." };
     }
 
-    if (res.message) {
-      return { messsage: res.message };
-    }
-
-    return { success: res.success };
+    return { success: res.message || "Gửi email xác nhận thành công" };
   } catch (error) {
     console.log("DELETE ACCOUNT ERROR: ", error);
 
@@ -57,11 +58,11 @@ export const confirmDelete = async (token?: string) => {
 
     const res = await req.json();
 
-    if (res.error) {
-      return { error: res.error };
+    if (res.statusCode >= 400) {
+      return { error: res.message || "Xác nhận xóa tài khoản thất bại." };
     }
 
-    return { success: res.success };
+    return { success: res.message || "Xóa tài khoản thành công" };
   } catch (error) {
     console.log("CONFIRM DELETE ERROR: ", error);
 

@@ -33,7 +33,7 @@ interface AccountFormProps {
 
 type AccountFormValues = z.infer<typeof AccountFormSchema>;
 
-const status = {
+const status: Record<string, { label: string; color: string }> = {
   AWAITING: {
     label: "AWAITING FOR APPROVAL",
     color: "warning",

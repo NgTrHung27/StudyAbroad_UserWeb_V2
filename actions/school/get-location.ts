@@ -1,6 +1,4 @@
-import { School } from "@prisma/client";
-
-const getLocation = async (schoolId: string): Promise<School> => {
+const getLocation = async (schoolId: string) => {
   const res = await fetch(
     `${process.env.NEXT_PUBLIC_API}/api/schools/${schoolId}/locations`,
   );
@@ -11,10 +9,17 @@ const getLocation = async (schoolId: string): Promise<School> => {
 
   const contentType = res.headers.get("content-type");
   if (!contentType || !contentType.includes("application/json")) {
-    throw new TypeError("LỐi, chúng ta không nhận được JSON!");
+    throw new TypeError("Lỗi, chúng ta không nhận được JSON!");
   }
 
-  return res.json();
+  const json = await res.json();
+
+  // Response format: { statusCode: 200, message: "...", data: { ... } }
+  if (json.statusCode >= 400 || !json.data) {
+    throw new Error("Không tìm thấy thông tin địa điểm");
+  }
+
+  return json.data;
 };
 
 export default getLocation;

@@ -43,7 +43,7 @@ export const LoginForm = () => {
 
           if (data.success) {
             toast.success(data.success);
-            router.push("/");
+            window.location.assign("/");
           }
         }
       })

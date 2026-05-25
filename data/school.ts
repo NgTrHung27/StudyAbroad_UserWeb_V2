@@ -10,9 +10,10 @@ export const GetSchoolsAuth = async () => {
 
   const res = await schools.json();
 
-  if (res.length === 0) {
+  // Response format: { statusCode: 200, message: "...", data: { schools: [...] } }
+  if (res.statusCode >= 400 || !res.data?.schools) {
     return [];
   }
 
-  return res.schools as SchoolAuth[];
+  return res.data.schools as SchoolAuth[];
 };

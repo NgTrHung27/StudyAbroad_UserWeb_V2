@@ -30,7 +30,7 @@ export default function ResponsiveDialog({ id }: props) {
         router.refresh();
         window.location.reload();
       } else {
-        toast.error(res);
+        toast.error(res.error);
       }
     });
   };

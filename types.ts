@@ -51,7 +51,7 @@ export type ListSave = {
   };
 };
 
-export type SchoolData = (School & {
+export type SchoolData = School & {
   news: News[];
   galleries: (SchoolGallery & {
     images: SchoolGalleryImage[];
@@ -83,39 +83,10 @@ export type SchoolData = (School & {
       student: Student;
     }[];
   })[];
-})[];
-
-export type SchoolLib = {
-  data: SchoolData;
-  info: AccelerateInfo | null;
 };
 
-export interface AccelerateInfo {
-  /**
-   * The cache status of the response.
-   * * `ttl` indicates a cache hit within the `ttl` duration and no database query was executed
-   * * `swr` indicates a cache hit within the `swr` duration and the data is being refreshed by Accelerate in the background
-   * * `miss` indicates that both `ttl` and `swr` have expired and the database query was executed by the request
-   * * `none` indicates that no cache strategy was specified and the database query was executed by the request
-   */
-  cacheStatus: "ttl" | "swr" | "miss" | "none";
-  /**
-   * The date the response was last refreshed.
-   */
-  lastModified: Date;
-  /**
-   * The datacenter region that received the request.
-   */
-  region: string;
-  /**
-   * Unique identifier of the request. Useful for troubleshooting.
-   */
-  requestId: string;
-  /**
-   * The unique signature of the Prisma operation.
-   */
-  signature: string;
-}
+// SchoolLib: danh sách trường từ API /api/auth/schools (trong res.data.schools)
+export type SchoolLib = SchoolData[];
 
 export type PostCommentLib = PostComment & {
   likes: PostCommentLike[];
@@ -129,17 +100,19 @@ export type PostLib = Post & {
   saves: PostSave[];
 };
 
+/**
+ * AccountIdLib: cấu trúc flat từ BE API mới /api/accounts/{id}
+ * Trả về: { accountId, email, name, studentId, studentCode, profileId, schoolId }
+ */
 export type AccountIdLib = {
-  id: string;
+  accountId: string;
+  email: string;
   name: string;
   image?: string;
-  email: string;
-  isTwoFactorEnabled: boolean;
-  student: {
-    studentCode: string;
-    status: StudentStatus;
-    profile: Profile;
-  };
+  studentId: string | null;
+  studentCode: string | null;
+  profileId: string | null;
+  schoolId: string | null;
 };
 
 export type StudentLib = Student & {

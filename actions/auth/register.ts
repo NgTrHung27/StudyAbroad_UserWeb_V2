@@ -18,8 +18,9 @@ export const register = async (values: z.infer<typeof RegisterSchema>) => {
 
     const result = await res.json();
 
-    if (result.error) {
-      return { error: result.error };
+    // Response format: { statusCode: 201, message: "...", data: { account } }
+    if (result.statusCode >= 400) {
+      return { error: result.message || "Đăng ký thất bại" };
     }
 
     await analytics.track(
@@ -35,7 +36,7 @@ export const register = async (values: z.infer<typeof RegisterSchema>) => {
 
     return {
       success:
-        "Register successfully, please check your email for verification",
+        "Đăng ký thành công, vui lòng kiểm tra email để xác thực tài khoản",
     };
   } catch (error) {
     console.log("REGISTER ERROR", error);

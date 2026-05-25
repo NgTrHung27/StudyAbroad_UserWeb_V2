@@ -1,41 +1,80 @@
 "use server";
-import { db } from "@/lib/db";
+
+import { auth } from "@/auth";
+
+/**
+ * Cập nhật nội dung biography theo bioId.
+ * Yêu cầu BE có route: PUT /api/profile/Bio/{bioId} với body { content }
+ */
 export const updateBiography = async (
   studentCode: string,
   contentBio: string,
 ) => {
   try {
-    const profile = await db.profile.findFirst({
-      where: {
-        student: {
-          studentCode,
+    const session = await auth();
+
+    if (!session?.user.accessToken) {
+      return { error: "Không tìm thấy token xác thực" };
+    }
+
+    // Lấy profileId từ accountId
+    const accountRes = await fetch(
+      `${process.env.API_URL}/api/accounts/${session.user.id}`,
+      {
+        method: "GET",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${session.user.accessToken}`,
         },
       },
-    });
+    );
 
-    if (!profile) {
+    const accountJson = await accountRes.json();
+
+    if (accountJson.statusCode >= 400 || !accountJson.data?.profileId) {
       return { error: "Không tìm thấy sinh viên" };
     }
 
-    const existingBio = await db.profileBiography.findUnique({
-      where: {
-        profileId: profile.id,
-      },
-    });
+    const profileId = accountJson.data.profileId;
 
-    if (!existingBio) {
-      return { error: "Khong tim thay tieu su" };
+    // Lấy bioId từ profile
+    const bioRes = await fetch(
+      `${process.env.API_URL}/api/profile/Bio?profileId=${profileId}`,
+      {
+        method: "GET",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${session.user.accessToken}`,
+        },
+      },
+    );
+
+    const bioJson = await bioRes.json();
+
+    if (bioJson.statusCode >= 400 || !bioJson.data?.biography?.id) {
+      return { error: "Không tìm thấy tiểu sử" };
     }
 
-    await db.profileBiography.update({
-      where: {
-        id: existingBio.id,
+    const bioId = bioJson.data.biography.id;
+
+    // Cập nhật biography
+    const req = await fetch(`${process.env.API_URL}/api/profile/Bio/${bioId}`, {
+      method: "PUT",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${session.user.accessToken}`,
       },
-      data: {
-        content: contentBio,
-      },
+      body: JSON.stringify({ content: contentBio }),
     });
+
+    const res = await req.json();
+
+    if (res.statusCode >= 400) {
+      return { error: res.message || "Cập nhật biography thất bại" };
+    }
+
+    return { success: "Cập nhật biography thành công" };
   } catch (error) {
-    return { error: "update bio thất bại" };
+    return { error: "Update bio thất bại" };
   }
 };

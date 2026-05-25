@@ -7,9 +7,14 @@ export const GetNews = async () => {
       cache: "no-cache",
     });
 
-    const news: News[] = await res.json();
+    const json = await res.json();
 
-    return news;
+    // Response format: { statusCode: 200, message: "...", data: [...] }
+    if (json.statusCode >= 400 || !json.data) {
+      return null;
+    }
+
+    return json.data as News[];
   } catch (error) {
     return null;
   }

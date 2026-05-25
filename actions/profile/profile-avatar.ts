@@ -1,5 +1,6 @@
 "use server";
 
+import { auth } from "@/auth";
 import { uploadAvatar } from "@/data/profile";
 
 export const uploadProfileAvatar = async (accountId: string, image: string) => {

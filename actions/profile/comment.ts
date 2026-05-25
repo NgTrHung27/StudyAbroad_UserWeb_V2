@@ -1,15 +1,17 @@
 "use server";
 
-import { db } from "@/lib/db";
-import { GetAccountIdLib } from "@/lib/account";
+import { auth } from "@/auth";
 import { CommentSchema } from "@/schemas";
 import { z } from "zod";
-import { auth } from "@/auth";
-import { AccountIdLib } from "@/types";
 
+/**
+ * Tạo comment mới cho bài viết.
+ * Yêu cầu BE có route: POST /api/profile/{profileId}/posts/{postId}/comments
+ * Body: { content, image?, parentCommentId? }
+ */
 export const Comment = async (
   values: z.infer<typeof CommentSchema>,
-  id: string,
+  postId: string,
   parentCommentId?: string,
 ) => {
   try {
@@ -17,166 +19,223 @@ export const Comment = async (
     if (!validatedFields.success) {
       return { error: "Invalid comment values" };
     }
+
     const session = await auth();
 
-    if (!session?.user) {
-      return { error: "User not found" };
+    if (!session?.user.accessToken) {
+      return { error: "Không tìm thấy token xác thực" };
     }
-    const existingUser: AccountIdLib = await GetAccountIdLib(session.user.id!);
 
-    console.log(existingUser.student.profile);
-    if (!existingUser) {
-      return { error: "User not found" };
-    }
-    if (!existingUser.student.profile) {
+    // Lấy profileId từ accountId
+    const accountRes = await fetch(
+      `${process.env.API_URL}/api/accounts/${session.user.id}`,
+      {
+        method: "GET",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${session.user.accessToken}`,
+        },
+      },
+    );
+
+    const accountJson = await accountRes.json();
+
+    if (accountJson.statusCode >= 400 || !accountJson.data?.profileId) {
       return { error: "Profile not found" };
     }
 
-    const { ...value } = validatedFields.data;
+    const profileId = accountJson.data.profileId;
 
-    const existingPost = await db.post.findUnique({
-      where: {
-        id,
+    const req = await fetch(
+      `${process.env.API_URL}/api/profile/${profileId}/posts/${postId}/comments`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${session.user.accessToken}`,
+        },
+        body: JSON.stringify({
+          ...validatedFields.data,
+          parentCommentId,
+        }),
       },
-    });
+    );
 
-    if (!existingPost) {
-      return { error: "Post not found" };
+    const res = await req.json();
+
+    if (res.statusCode >= 400) {
+      return { error: res.message || "Đăng bình luận thất bại" };
     }
 
-    const comment = await db.postComment.create({
-      data: {
-        postId: existingPost.id,
-        content: value.content,
-        profileId: existingUser.student.profile.id,
-        parentCommentId: parentCommentId,
-        isArchived: false,
-        image: value.image,
-      },
-    });
-    return { success: "Success" };
+    return { success: "Bình luận thành công" };
   } catch (error) {
     return { error: "Error while posting comment" };
   }
 };
 
+/**
+ * Lấy danh sách comment con theo parentCommentId.
+ * Yêu cầu BE có route: GET /api/profile/{profileId}/posts/{postId}/comments?parentId={parentId}
+ */
 export const GetCommentsByParentId = async (
   postId: string,
   parentId: string,
 ) => {
   try {
-    const comments = await db.postComment.findMany({
-      where: {
-        postId: postId,
-        parentCommentId: parentId,
+    const session = await auth();
+
+    if (!session?.user.accessToken) {
+      throw new Error("Không tìm thấy token xác thực");
+    }
+
+    // Lấy profileId từ accountId
+    const accountRes = await fetch(
+      `${process.env.API_URL}/api/accounts/${session.user.id}`,
+      {
+        method: "GET",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${session.user.accessToken}`,
+        },
       },
-      include: {
-        likes: true,
-        children: true,
+    );
+
+    const accountJson = await accountRes.json();
+
+    if (accountJson.statusCode >= 400 || !accountJson.data?.profileId) {
+      throw new Error("Không tìm thấy profile");
+    }
+
+    const profileId = accountJson.data.profileId;
+
+    const res = await fetch(
+      `${process.env.API_URL}/api/profile/${profileId}/posts/${postId}/comments?parentId=${parentId}`,
+      {
+        method: "GET",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${session.user.accessToken}`,
+        },
       },
-    });
-    return comments;
+    );
+
+    const json = await res.json();
+
+    if (json.statusCode >= 400 || !json.data) {
+      throw new Error("Không lấy được bình luận");
+    }
+
+    return json.data;
   } catch (error) {
     throw new Error("Không bình luận được");
   }
 };
-export const DeleteComment = async (id: string) => {
-  try {
-    const parentComment = await db.postComment.findUnique({
-      where: {
-        id: id,
-      },
-      include: {
-        children: true,
-        likes: true,
-      },
-    });
-    if (!parentComment) {
-      throw new Error("Không tìm thấy bình luận");
-    }
-    const childCmtLike = parentComment.likes.map((child) => child.id);
-    const deleteCmtLike = await db.postCommentLike.deleteMany({
-      where: {
-        id: {
-          in: childCmtLike,
-        },
-      },
-    });
-    if (!childCmtLike) {
-      return {
-        error: "Xóa lượt thích bình luận thất bại",
-      };
-    }
-    const childCmt = parentComment.children.map((child) => child.id);
-    const deleteChildCmt = await db.postComment.deleteMany({
-      where: {
-        id: {
-          in: childCmt,
-        },
-      },
-    });
 
-    if (!deleteChildCmt) {
-      return { error: "lỗi xóa bình luận thất bại" };
+/**
+ * Xóa comment theo commentId.
+ * Yêu cầu BE có route: DELETE /api/profile/{profileId}/comments/{commentId}
+ */
+export const DeleteComment = async (commentId: string) => {
+  try {
+    const session = await auth();
+
+    if (!session?.user.accessToken) {
+      return { error: "Không tìm thấy token xác thực" };
     }
-    const deleteComment = await db.postComment.delete({
-      where: {
-        id: id,
+
+    // Lấy profileId từ accountId
+    const accountRes = await fetch(
+      `${process.env.API_URL}/api/accounts/${session.user.id}`,
+      {
+        method: "GET",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${session.user.accessToken}`,
+        },
       },
-    });
-    if (!deleteComment) {
-      return { error: "Lỗi xóa bình luận thất bại" };
+    );
+
+    const accountJson = await accountRes.json();
+
+    if (accountJson.statusCode >= 400 || !accountJson.data?.profileId) {
+      return { error: "Không tìm thấy profile" };
     }
-    return { succses: "Xóa bình luận thành công" };
+
+    const profileId = accountJson.data.profileId;
+
+    const req = await fetch(
+      `${process.env.API_URL}/api/profile/${profileId}/comments/${commentId}`,
+      {
+        method: "DELETE",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${session.user.accessToken}`,
+        },
+      },
+    );
+
+    const res = await req.json();
+
+    if (res.statusCode >= 400) {
+      return { error: res.message || "Xóa bình luận thất bại" };
+    }
+
+    return { success: "Xóa bình luận thành công" };
   } catch (error) {
     return { error: "Lỗi khi xóa bình luận" };
   }
 };
-export const LikeCmt = async (id: string) => {
+
+/**
+ * Like/Unlike một comment.
+ * Yêu cầu BE có route: POST /api/profile/{profileId}/comments/{commentId}/like
+ */
+export const LikeCmt = async (commentId: string) => {
   try {
     const session = await auth();
-    const studentCode = session?.user.student.studentCode;
-    const postComment = await db.postComment.findFirst({
-      where: {
-        id: id,
-      },
-    });
-    if (!postComment) {
-      return { error: "Không tìm thấy bình luận" };
+
+    if (!session?.user.accessToken) {
+      return { error: "Không tìm thấy token xác thực" };
     }
-    const profile = await db.profile.findFirst({
-      where: {
-        student: {
-          studentCode: studentCode,
+
+    // Lấy profileId từ accountId
+    const accountRes = await fetch(
+      `${process.env.API_URL}/api/accounts/${session.user.id}`,
+      {
+        method: "GET",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${session.user.accessToken}`,
         },
       },
-    });
-    if (!profile) {
+    );
+
+    const accountJson = await accountRes.json();
+
+    if (accountJson.statusCode >= 400 || !accountJson.data?.profileId) {
       return { error: "Không tìm thấy thông tin sinh viên" };
     }
-    const likeCmt = await db.postCommentLike.findUnique({
-      where: {
-        profileId_postCommentId: {
-          profileId: profile.id,
-          postCommentId: postComment.id,
+
+    const profileId = accountJson.data.profileId;
+
+    const req = await fetch(
+      `${process.env.API_URL}/api/profile/${profileId}/comments/${commentId}/like`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${session.user.accessToken}`,
         },
       },
-    });
-    if (likeCmt) {
-      await db.postCommentLike.delete({
-        where: {
-          id: likeCmt.id,
-        },
-      });
-      return { success: "Hủy thích bình luận thành công" };
+    );
+
+    const res = await req.json();
+
+    if (res.statusCode >= 400) {
+      return { error: res.message || "Thích bình luận thất bại" };
     }
-    await db.postCommentLike.create({
-      data: {
-        profileId: profile.id,
-        postCommentId: postComment.id,
-      },
-    });
-    return { success: "Thích bình luận thành công" };
+
+    return { success: res.message || "Thao tác thành công" };
   } catch (error) {
     return { error: "Thích bình luận thất bại" };
   }

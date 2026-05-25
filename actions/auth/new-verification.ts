@@ -10,17 +10,18 @@ export const newVerification = async (token?: string) => {
         headers: {
           "Content-Type": "application/json",
         },
-        body: JSON.stringify(token),
+        body: JSON.stringify({ token }),
       },
     );
 
     const res = await req.json();
 
-    if (res.error) {
-      return { error: res.error };
+    // Response format: { statusCode: 200, message: "...", data: null }
+    if (res.statusCode >= 400) {
+      return { error: res.message || "Xác thực email thất bại" };
     }
 
-    return { success: "Verified email successfully" };
+    return { success: "Xác thực email thành công" };
   } catch (error) {
     return { error: "Failed to verify email" };
   }

@@ -22,11 +22,12 @@ export const newPassword = async (
 
     const res = await req.json();
 
-    if (res.error) {
-      return { error: res.error };
+    // Response format: { statusCode: 200, message: "...", data: null }
+    if (res.statusCode >= 400) {
+      return { error: res.message || "Đổi mật khẩu thất bại" };
     }
 
-    return { success: "Change password successfully" };
+    return { success: "Đổi mật khẩu thành công" };
   } catch (error) {
     return { error: "Failed to create new password" };
   }

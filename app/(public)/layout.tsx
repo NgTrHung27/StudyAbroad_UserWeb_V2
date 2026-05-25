@@ -23,7 +23,7 @@ const PublicLayout = async ({ children }: { children: React.ReactNode }) => {
   return (
     <div className="relative">
       <ChatTrigger clientId={clientId?.value} session={account} />
-      <PublicNavbar account={loggedInAccount} schools={schools?.data || []} />
+      <PublicNavbar account={loggedInAccount} schools={schools || []} />
       <div className="h-full w-full scrollbar-hide">{children}</div>
       <FooterDemo />
     </div>

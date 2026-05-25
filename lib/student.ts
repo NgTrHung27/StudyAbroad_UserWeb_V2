@@ -6,6 +6,12 @@ export const GetStudentLibByStudentCode = async (studentCode: string) => {
       cache: "no-store",
     },
   );
-  const data = await req.json();
-  return data;
+  const json = await req.json();
+
+  // Response format: { statusCode: 200, message: "...", data: { ... } }
+  if (json.statusCode >= 400 || !json.data) {
+    return null;
+  }
+
+  return json.data;
 };

@@ -7,9 +7,14 @@ export const GetSchoolLib = async () => {
       cache: "no-cache",
     });
 
-    const { schools } = await res.json();
+    const json = await res.json();
 
-    return schools as SchoolLib;
+    // Response format: { statusCode: 200, message: "...", data: { schools: [...] } }
+    if (json.statusCode >= 400 || !json.data?.schools) {
+      return null;
+    }
+
+    return json.data.schools as SchoolLib;
   } catch (error) {
     return null;
   }

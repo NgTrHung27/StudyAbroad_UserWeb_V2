@@ -19,11 +19,12 @@ export const reset = async (values: z.infer<typeof ResetSchema>) => {
 
     const res = await req.json();
 
-    if (res.error) {
-      return { error: res.error };
+    // Response format: { statusCode: 200, message: "...", data: null }
+    if (res.statusCode >= 400) {
+      return { error: res.message || "Gửi email khôi phục mật khẩu thất bại" };
     }
 
-    return { success: "Reset pasword email sent" };
+    return { success: "Email khôi phục mật khẩu đã được gửi" };
   } catch (error) {
     return { error: "Failed to reset password" };
   }

@@ -2,7 +2,7 @@
 
 import { createContact } from "@/actions/contact";
 import { ContactFormValues, ContactSchema } from "@/schemas";
-import { SchoolData } from "@/types";
+import { SchoolLib } from "@/types";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -30,7 +30,7 @@ import { Textarea } from "../ui/textarea";
 import { FeedbackType } from "@prisma/client";
 
 type Props = {
-  schools: SchoolData | null;
+  schools: SchoolLib | null;
 };
 export const ContactForm = ({ schools }: Readonly<Props>) => {
   const { t } = useTranslation("contact");

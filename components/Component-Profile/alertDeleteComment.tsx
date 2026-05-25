@@ -27,8 +27,8 @@ export default function ResponsiveDialog({ id }: props) {
 
   const onDeleteComment = async (CmtId: string) => {
     await DeleteComment(CmtId).then((res) => {
-      if (res?.succses) {
-        toast.success(res.succses);
+      if (res?.success) {
+        toast.success(res.success);
         setOpen(false);
       }
       if (res?.error) {

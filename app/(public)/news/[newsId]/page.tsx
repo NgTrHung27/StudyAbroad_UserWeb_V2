@@ -16,7 +16,7 @@ const NewsIDPage = ({ params }: { params: { newsId: string } }) => {
           throw new Error("Không thể lấy thông tin tin tức");
         }
         const data = await response.json();
-        setNews(data);
+        setNews(data.data || null);
       } catch (error) {
         toast.error("Lỗi khi lấy thông tin chi tiết tin tức");
       } finally {

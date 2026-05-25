@@ -9,7 +9,7 @@ const ContactUsPage = async () => {
     redirect("/");
   }
 
-  return <ContactForm schools={schools.data} />;
+  return <ContactForm schools={schools} />;
 };
 
 export default ContactUsPage;
